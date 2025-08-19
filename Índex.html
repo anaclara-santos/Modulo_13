@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Mini Blog</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f9;
+      color: #333;
+      padding: 20px;
+    }
+    h2 { color: #444; }
+    .container {
+      max-width: 600px;
+      margin: auto;
+      background: white;
+      padding: 20px;
+      margin-bottom: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    input, textarea, button {
+      width: 100%;
+      padding: 10px;
+      margin: 5px 0 15px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background: #007bff;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #0056b3; }
+    .post {
+      padding: 10px;
+      border-bottom: 1px solid #ddd;
+    }
+    .comentario {
+      margin-left: 15px;
+      font-size: 0.9em;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>📖 Mini Blog</h1>
+
+  <!-- Cadastro -->
+  <div class="container">
+    <h2>Cadastrar Usuário</h2>
+    <input id="nome" placeholder="Nome">
+    <input id="email" placeholder="Email">
+    <input id="senha" type="password" placeholder="Senha">
+    <button onclick="cadastrar()">Cadastrar</button>
+    <p id="msgCadastro"></p>
+  </div>
+
+  <!-- Login -->
+  <div class="container">
+    <h2>Login</h2>
+    <input id="loginEmail" placeholder="Email">
+    <input id="loginSenha" type="password" placeholder="Senha">
+    <button onclick="login()">Entrar</button>
+    <button onclick="logout()">Sair</button>
+    <p id="msgLogin"></p>
+  </div>
+
+  <!-- Criar Post -->
+  <div class="container" id="criarPost" style="display:none;">
+    <h2>Criar Post</h2>
+    <input id="titulo" placeholder="Título do Post">
+    <textarea id="conteudo" placeholder="Conteúdo"></textarea>
+    <button onclick="criarPost()">Publicar</button>
+    <p id="msgPost"></p>
+  </div>
+
+  <!-- Listar Posts -->
+  <div class="container">
+    <h2>Posts</h2>
+    <div id="posts"></div>
+  </div>
+
+  <script>
+    let usuarioLogado = null;
+
+    // Recuperar dados salvos no navegador
+    let usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
+    let posts = JSON.parse(localStorage.getItem("posts")) || [];
+    let comentarios = JSON.parse(localStorage.getItem("comentarios")) || [];
+
+    function salvarDados() {
+      localStorage.setItem("usuarios", JSON.stringify(usuarios));
+      localStorage.setItem("posts", JSON.stringify(posts));
+      localStorage.setItem("comentarios", JSON.stringify(comentarios));
+    }
+
+    // Cadastrar usuário
+    function cadastrar() {
+      const nome = document.getElementById("nome").value;
+      const email = document.getElementById("email").value;
+      const senha = document.getElementById("senha").value;
+
+      if (usuarios.find(u => u.email === email)) {
+        document.getElementById("msgCadastro").innerText = "❌ Email já cadastrado!";
+        return;
+      }
+
+      usuarios.push({ id: Date.now(), nome, email, senha });
+      salvarDados();
+      document.getElementById("msgCadastro").innerText = "✅ Usuário cadastrado!";
+    }
+
+    // Login
+    function login() {
+      const email = document.getElementById("loginEmail").value;
+      const senha = document.getElementById("loginSenha").value;
+
+      const user = usuarios.find(u => u.email === email && u.senha === senha);
+      if (user) {
+        usuarioLogado = user;
+        document.getElementById("msgLogin").innerText = "✅ Logado como " + user.nome;
+        document.getElementById("criarPost").style.display = "block";
+        carregarPosts();
+      } else {
+        document.getElementById("msgLogin").innerText = "❌ Credenciais inválidas!";
+      }
+    }
+
+    // Logout
+    function logout() {
+      usuarioLogado = null;
+      document.getElementById("msgLogin").innerText = "Saiu da conta.";
+      document.getElementById("criarPost").style.display = "none";
+      carregarPosts();
+    }
+
+    // Criar post
+    function criarPost() {
+      if (!usuarioLogado) {
+        alert("Você precisa estar logado!");
+        return;
+      }
+      const titulo = document.getElementById("titulo").value;
+      const conteudo = document.getElementById("conteudo").value;
+
+      posts.push({
+        id: Date.now(),
+        titulo,
+        conteudo,
+        autor: usuarioLogado.nome,
+        usuario_id: usuarioLogado.id
+      });
+      salvarDados();
+      document.getElementById("msgPost").innerText = "✅ Post criado!";
+      carregarPosts();
+    }
+
+    // Carregar posts
+    function carregarPosts() {
+      const postsDiv = document.getElementById("posts");
+      postsDiv.innerHTML = "";
+
+      posts.forEach(post => {
+        const div = document.createElement("div");
+        div.classList.add("post");
+        div.innerHTML = `
+          <h3>${post.titulo} - <small>${post.autor}</small></h3>
+          <p>${post.conteudo}</p>
+          <div id="comentarios-${post.id}"></div>
+          ${usuarioLogado ? `
+            <input id="comentario-${post.id}" placeholder="Comente aqui...">
+            <button onclick="comentar(${post.id})">Enviar</button>
+          ` : ""}
+        `;
+        postsDiv.appendChild(div);
+        carregarComentarios(post.id);
+      });
+    }
+
+    // Comentar em post
+    function comentar(post_id) {
+      if (!usuarioLogado) {
+        alert("Você precisa estar logado!");
+        return;
+      }
+      const conteudo = document.getElementById("comentario-" + post_id).value;
+
+      comentarios.push({
+        id: Date.now(),
+        conteudo,
+        autor: usuarioLogado.nome,
+        post_id
+      });
+      salvarDados();
+      carregarComentarios(post_id);
+    }
+
+    // Listar comentários
+    function carregarComentarios(post_id) {
+      const div = document.getElementById("comentarios-" + post_id);
+      div.innerHTML = "";
+      comentarios.filter(c => c.post_id === post_id).forEach(c => {
+        const p = document.createElement("p");
+        p.classList.add("comentario");
+        p.innerText = c.autor + ": " + c.conteudo;
+        div.appendChild(p);
+      });
+    }
+
+    // Carregar ao abrir
+    carregarPosts();
+  </script>
+</body>
+</html>
